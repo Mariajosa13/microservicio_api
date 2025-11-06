@@ -2,8 +2,13 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
+import Swal from "sweetalert2";
 
 function App() {
+  const [productoActualizar, setProductoActualizar] = useState(null);
+  const [nuevoNombre, setNuevoNombre] = useState('');
+  const [nuevoPrecio, setNuevoPrecio] = useState('');
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
   const [nombre, setNombre] = useState('');
   const [precio, setPrecio] = useState('');
   const [productos, setProductos] = useState([]);
@@ -42,6 +47,62 @@ function App() {
     }
   };
 
+  const abrirActualizarProducto = (producto) => {
+    setProductoActualizar(producto);
+    setNuevoNombre(producto.nombre);
+    setNuevoPrecio(producto.precio);
+    setShowUpdateForm(true);
+  };
+
+  const handleUpdateSubmit = async (e) => {
+    e.preventDefault();
+    if (!nuevoNombre || !nuevoPrecio) return;
+    
+    try {
+      const res = await axios.put(`${API_URL}/${productoActualizar._id}`, {
+        nombre: nuevoNombre,
+        precio: Number(nuevoPrecio),
+    });
+
+    setMessage(`✅ Producto "${res.data.nombre}" actualizado correctamente.`);
+    fetchProductos();
+    setShowUpdateForm(false);
+  } catch (error) {
+    console.error("Error al actualizar producto:", error);
+    setMessage("❌ Error al actualizar producto.");
+  }
+};
+
+const handleDelete = async (id) => {
+  const result = await Swal.fire({
+    title: "¿Está seguro?",
+    text: "¡No podrás revertir esto!",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonText: "Sí, eliminar",
+    cancelButtonText: "Cancelar",
+    reverseButtons: true
+  });
+
+  // Si el usuario cancela, salimos
+  if (!result.isConfirmed) {
+    Swal.fire("Cancelado", "El producto está a salvo :)", "error");
+    return;
+  }
+
+  try {
+    await axios.delete(`${API_URL}/${id}`);
+    setMessage("✅ Producto eliminado correctamente.");
+    fetchProductos(); // refresca la lista
+    
+    Swal.fire("Eliminado", "El producto ha sido eliminado.", "success");
+  } catch (error) {
+    console.error("Error al eliminar producto:", error);
+    setMessage("❌ Error al eliminar producto.");
+    Swal.fire("Error", "No se pudo eliminar el producto.", "error");
+  }
+};
+
   return (
     <div className="container py-5">
       <h2 className="text-center mb-4">Gestión de Productos</h2>
@@ -70,7 +131,7 @@ function App() {
                   placeholder="Ej. 5000"
                 />
               </div>
-              <button type="submit" className="btn btn-primary w-100">
+              <button type="submit" className="btn btn-succes w-100">
                 Registrar
               </button>
             </form>
@@ -96,8 +157,17 @@ function App() {
                       <td>{p.nombre}</td>
                       <td>${p.precio}</td>
                       <td>{new Date(p.createdAt).toLocaleDateString()}</td>
+                    <td>
+                    <button className="btn btn-danger btn-sm" onClick={() => handleDelete(p._id)}>Eliminar</button>
+                    </td>
+                    <td>
+                      <button className="btn btn-info btn-sm" onClick={() => abrirActualizarProducto({ _id: p._id, nombre: p.nombre, precio: p.precio })}>
+                        Actualizar
+                      </button>
+                    </td>
                     </tr>
                   ))
+
                 ) : (
                   <tr>
                     <td colSpan="3" className="text-center">
@@ -105,12 +175,65 @@ function App() {
                     </td>
                   </tr>
                 )}
+
               </tbody>
             </table>
           </div>
         </div>
       </div>
+      {showUpdateForm && (
+  <div className="modal show d-block" tabIndex="-1">
+    <div className="modal-dialog">
+      <div className="modal-content">
+        <div className="modal-header">
+          <h5 className="modal-title">Actualizar Producto</h5>
+          <button
+            type="button"
+            className="btn-close"
+            onClick={() => setShowUpdateForm(false)}
+          ></button>
+        </div>
+        <form onSubmit={handleUpdateSubmit}>
+          <div className="modal-body">
+            <div className="mb-3">
+              <label className="form-label">Nombre</label>
+              <input
+                type="text"
+                className="form-control"
+                value={nuevoNombre}
+                onChange={(e) => setNuevoNombre(e.target.value)}
+              />
+            </div>
+            <div className="mb-3">
+              <label className="form-label">Precio</label>
+              <input
+                type="number"
+                className="form-control"
+                value={nuevoPrecio}
+                onChange={(e) => setNuevoPrecio(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="modal-footer">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowUpdateForm(false)}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Actualizar
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
+  </div>
+)}
+    </div>
+
+    
   );
 }
 
